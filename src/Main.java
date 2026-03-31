@@ -1,5 +1,17 @@
+import java.io.IOException;
 import java.rmi.UnexpectedException;
 import java.util.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static externalMethods.Print.*;
+import static externalMethods.StringToNumber.*;
+import static externalMethods.FindCombinations.*;
+import static fileSystem.history.AddingToHistory.*;
+import static fileSystem.history.ReplacingHistory.*;
+import static fileSystem.history.SaveDeletingHistory.*;
+import static fileSystem.history.ImportHistoryFromFile.*;
+import static fileSystem.history.MakeSureThisFileExists.*;
 
 public class Main {
     public static void main(String[] args){
@@ -17,7 +29,7 @@ public class Main {
                 {"/", "\\", "divide", "division"},{"**", "^^", "exp", "exponent", "power", "pow"},{"log", "logarithm"},
                 {"root"},{"%", "remain", "remainder", "mod", "modular"}, {"//", "quotient", "result"},
                 {"|", "or", "bit or", "bitwise or", "or bit", "or bitwise"},
-                {"&", "and", "bit and", "bitwise and", "and bit", "and bitwise"},{"^", "xor", "bit xor", "bitwise xor", "xor bit"},
+                {"&", "and", "bit and", "bitwise and", "and bit", "and bitwise"},{"^", "xor", "bit xor", "bitwise xor", "xor bit", "xor bitwise"},
         }).forEach(list -> {counter[0]++; for(String e : list) map.put(e, new String[]
                 {"+", "-", "*", "/", "**", "log", "root", "%", "//", "|", "&", "^"}[counter[0]]);
         } );
@@ -40,11 +52,39 @@ public class Main {
         }).forEach(array -> {counter[0]++; for(String[] list : array) findCombinations(list)
                 .forEach(e -> map.put(e, new String[]{"<<", ">>", ">>>"}[counter[0]]));});
 
+        Path path = Path.of("history/history.txt");
+        makeSureThisFileExists(path);
+        try{
+            List<String> listOfStrings = Files.readAllLines(path);
+            if(!listOfStrings.isEmpty()){
+                print("you have history.txt, do you want to include its content ?\ncontent: ");
+                if(listOfStrings.size() < 5) {
+                    print("[");
+                    listOfStrings.forEach(string -> print(string));
+                    print("]");
+                }
+                else{
+                    print("[ " + listOfStrings.get(0) + " \n" + listOfStrings.get(1) + " \n...\n"
+                            + listOfStrings.get(listOfStrings.size() - 2) + " \n" + listOfStrings.get(listOfStrings.size() - 1) + " ]");
+                }
+                print("1 - yes \n2 - no");
+                String answer = scan.nextLine().toLowerCase();
+                if(answer.equals("1") || answer.equals("yes")){
+                    print("importing history...");
+                    history = importHistoryFromFile(path);
+                    print("history imported successfully");
+                }
+                else print("history wasn't imported");
+            }
+        } catch (IOException i) {
+            print("can't read file, IO exception: " + i);
+        }
+
         While: while(true){
 
             print("select option: \n1 - Show history \n2 - Calculate \n3 - exit");
 
-            String option = scan.next().toLowerCase();
+            String option = scan.nextLine().toLowerCase();
             switch (option){
 
                 case("show history"):
@@ -60,9 +100,9 @@ public class Main {
 
                     double firstNum;
                     try{
-                        firstNum = scan.nextDouble();
+                        firstNum = Double.parseDouble(scan.nextLine());
                     }
-                    catch(InputMismatchException e){
+                    catch(NumberFormatException e){
                         try{
                             firstNum = stringToNumber( String.valueOf( scan.nextLine() ) );
                         }
@@ -74,9 +114,9 @@ public class Main {
 
                     double secondNum;
                     try{
-                        secondNum = scan.nextDouble();
+                        secondNum = Double.parseDouble(scan.nextLine());
                     }
-                    catch(InputMismatchException e){
+                    catch(NumberFormatException e){
                         try{
                             secondNum = stringToNumber( String.valueOf( scan.nextLine() ) );
                         }
@@ -108,15 +148,13 @@ public class Main {
                         """);
                     String operator = scan.nextLine();
 
-                    print("enter boolean value to determine whether you need to save this calculation");
-                    boolean needToSaveToHistory;
-                    try{
-                        needToSaveToHistory = scan.nextBoolean();
-                    }
-                    catch(InputMismatchException e){
-                        print("unexpected input: " + e.getCause() + ", set default value of true\n");
+                    print("enter boolean value to determine whether you need to save this calculation \n1 - true \n2 - false");
+                    boolean needToSaveToHistory = false;
+                    String bool = scan.nextLine().toLowerCase();
+                    if(bool.equals("1") || bool.equalsIgnoreCase("true")) {
                         needToSaveToHistory = true;
-                        scan.next();
+                    } else if(!bool.equals("2") && !bool.equalsIgnoreCase("false")) {
+                        print("unknown value: " + bool + " , setting to default 'false' ");
                     }
 
                     print("num1: " + firstNum + "\nnum2: " + secondNum + "\noperator: " + operator + "\nsaved to history: " + needToSaveToHistory);
@@ -139,7 +177,7 @@ public class Main {
                             case (">>")   -> (long) firstNum  >> (long) secondNum;
                             case (">>>")  -> (long) firstNum >>> (long) secondNum;
                             default -> {
-                                print("unused:");
+                                print("IDE is so angry w/o default branch, unused:");
                                 yield 0.0;
                             }
                         };
@@ -153,6 +191,40 @@ public class Main {
 
                 case("exit"):
                 case("3"):
+                    print("before exiting do you need to change history file?\n1 - yes \n2 - no");
+                    String wantToChange = scan.nextLine().toLowerCase();
+                    if(wantToChange.equals("1") || wantToChange.equals("yes")){
+                        print("""
+                                select saving option:
+                                0 - never mind i don't want to change anything...
+                                1 - save history with local history
+                                2 - save ONLY local history
+                                3 - delete EVERYTHING
+                                """);
+                        String answer = scan.nextLine().toLowerCase();
+                        switch (answer){
+                            case("1"):
+                                print("saving...");
+                                addingToHistory(path, history);
+                                print("history saved");
+                                break;
+                            case("2"):
+                                print("deleting old history...");
+                                saveDeletingHistory(path);
+                                print("deleted old history, saving new...");
+                                replacingHistory(path, history);
+                                print("saved history");
+                                break;
+                            case("3"):
+                                print("deleting everything...");
+                                saveDeletingHistory(path);
+                                break;
+                            default:
+                                print("exited w/o changes");
+                                break;
+                        }
+                    }
+                    else print("history wasn't changed");
                     break While;
 
                 default:
@@ -160,84 +232,5 @@ public class Main {
                     break;
             }
         }
-    }
-    public static void print(String str) { System.out.println(str); }
-    public static double stringToNumber(String s) throws UnexpectedException{
-        if(s.equalsIgnoreCase("zero")) return 0.0;
-
-        double result = s.startsWith("-") || s.startsWith("minus") ? -0.0 : 0.0;
-
-        s = s.replaceAll("-", " ").replace("minus", "");
-
-        while(s.contains("  ")) s = s.replaceAll(" {2}", " ");
-        if(s.startsWith(" ")) s = s.replaceFirst(" ", "");
-        if(s.endsWith(" ")) s = s.substring(0, s.length() - 1);
-
-        long intermediateResult = 0;
-
-        HashMap<String, Byte> smallMap = new HashMap<>(){{
-            put("one"      , (byte)  1);put("two"      , (byte)  2);put("three"    , (byte)  3);
-            put("four"     , (byte)  4);put("five"     , (byte)  5);put("six"      , (byte)  6);
-            put("seven"    , (byte)  7);put("eight"    , (byte)  8);put("nine"     , (byte)  9);
-            put("ten"      , (byte) 10);put("eleven"   , (byte) 11);put("twelve"   , (byte) 12);
-            put("thirteen" , (byte) 13);put("fourteen" , (byte) 14);put("fifteen"  , (byte) 15);
-            put("sixteen"  , (byte) 16);put("seventeen", (byte) 17);put("eighteen" , (byte) 18);
-            put("nineteen" , (byte) 19);put("twenty"   , (byte) 20);put("thirty"   , (byte) 30);
-            put("forty"    , (byte) 40);put("fifty"    , (byte) 50);put("sixty"    , (byte) 60);
-            put("seventy"  , (byte) 70);put("eighty"   , (byte) 80);put("ninety"   , (byte) 90);
-        }};
-
-        HashMap<String, Long> bigMap = new HashMap<>(){{
-            put("hundred" ,      100L     );put("thousand",      1000L    );put("million" ,    1000000L   );
-            put("billion" ,   1000000000L );put("trillion", 1000000000000L);
-        }};
-
-        byte i = -1;
-
-        for(String word : s.split(" ")){
-            i++;
-            if( smallMap.containsKey(word) ){
-                intermediateResult += smallMap.get(word);
-            } else if( bigMap.containsKey(word) ){
-                if(bigMap.get(word) == 100L) intermediateResult = intermediateResult > 0 ? intermediateResult * 100L : 100L;
-                else intermediateResult = intermediateResult > 0 ? intermediateResult * bigMap.get(word) : bigMap.get(word);
-                result += intermediateResult;
-                intermediateResult = 0;
-            } else if(word.equalsIgnoreCase("point")){
-                double rest = stringToNumber( s.substring(s.lastIndexOf("point") + 5) );
-                result += intermediateResult;
-                return Double.parseDouble( (long) result + "." + (long) rest);
-            }
-            else{
-                throw new UnexpectedException("""
-                                               unknow token: %s, At index: %s
-                                               With result: %s
-                                               And intermediate result: %s
-                                               Initial string: %s
-                                              """.formatted(word, i, result, intermediateResult, s)
-                );
-            }
-        }
-        return result + intermediateResult;
-    }
-    public static ArrayList<String> findCombinations(String[] arr){
-        HashSet<String> set = new HashSet<>();
-        set.add(Arrays.toString(arr.clone()).replace("[", "").replace("]", "").replaceAll(",", ""));
-        for(byte rotation = 0; rotation < arr.length; rotation++){
-            String[] rotated = arr.clone();
-            for(byte i = 0; i < rotated.length; i++){
-                if( i - rotation > -1 ) rotated[i] = arr[i - rotation];
-                else rotated[i] = arr[arr.length - rotation + i];
-            }
-            for(byte first = 0; first < arr.length; first++) {
-                for (byte second = (byte) (first + 1); second < arr.length; second++) {
-                    String temp = rotated[first];
-                    rotated[first] = rotated[second];
-                    rotated[second] = temp;
-                    set.add(Arrays.toString(rotated).replace("[", "").replace("]", "").replaceAll(",", ""));
-                }
-            }
-        }
-        return new ArrayList<>(set);
     }
 }
